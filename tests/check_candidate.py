@@ -1,10 +1,10 @@
 from pathlib import Path
 import hashlib,re,xml.etree.ElementTree as ET
 root=Path(__file__).resolve().parent.parent
-cs="\n".join(p.read_text() for p in (root/"windows").glob("*.cs"))
+cs="\n".join(p.read_text(encoding="utf-8") for p in (root/"windows").glob("*.cs"))
 for forbidden in ("Assembly.Load", "Assembly.LoadFile","InvokeMember(", "Process.Start(", "Application.Restart(", "--apply-release", "--verify-release", "/v1/release", "apply.exe", "Registry.CurrentUser", "WScript.Shell"):
     assert forbidden not in cs, forbidden
-expected=dict(re.findall(r'\{"([^"]+)","([a-f0-9]{64})"\}',(root/"windows/AddonHashes.cs").read_text()))
+expected=dict(re.findall(r'\{"([^"]+)","([a-f0-9]{64})"\}',(root/"windows/AddonHashes.cs").read_text(encoding="utf-8")))
 assert len(expected)==9
 assert set(expected)=={p.name for p in (root/"addon").iterdir()}
 for name,want in expected.items():assert hashlib.sha256((root/"addon"/name).read_bytes()).hexdigest()==want
