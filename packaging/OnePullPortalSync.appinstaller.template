@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TEMPLATE ONLY. Replace publisher and version with the externally verified signed package identity.
+     Never publish before the release gate and isolated installation/update tests pass. -->
+<AppInstaller xmlns="http://schemas.microsoft.com/appx/appinstaller/2018"
+ Version="1.0.3.0" Uri="https://onepullportal.duckdns.org/downloads/OnePullPortalSync.appinstaller">
+  <MainPackage Name="OnePullPortal.Sync" Publisher="CN=One Pull Portal Development"
+   Version="1.0.3.0" ProcessorArchitecture="x64"
+   Uri="https://onepullportal.duckdns.org/downloads/OnePullPortalSync.msix"/>
+  <UpdateSettings>
+    <OnLaunch HoursBetweenUpdateChecks="0" ShowPrompt="true" UpdateBlocksActivation="false"/>
+    <AutomaticBackgroundTask/>
+  </UpdateSettings>
+</AppInstaller>
