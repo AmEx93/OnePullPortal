@@ -7,6 +7,17 @@ namespace OnePullPortalSync {
         public static string Code="de";
         public static string Valid(string code){return Array.IndexOf(Codes,code)>=0?code:"de";}
         static readonly Dictionary<string,string[]> Map=new Dictionary<string,string[]>{
+            {"Community trennen",new[]{"Disconnect community","Déconnecter la communauté","Desconectar comunidad"}},
+            {"Datenschutz",new[]{"Privacy","Confidentialité","Privacidad"}},
+            {"Community erst ausdrücklich verbinden.",new[]{"Connect to the community explicitly first.","Connectez-vous explicitement à la communauté.","Conéctate primero explícitamente a la comunidad."}},
+            {"Die Community-Verbindung ist freiwillig. Ohne Zustimmung sendet der Client keine Community-Daten.",new[]{"Community connection is optional. No community data is sent without consent.","La connexion est facultative. Aucune donnée communautaire n’est envoyée sans accord.","La conexión es opcional. No se envían datos sin consentimiento."}},
+            {"Bei Verbindung erhält der Server deinen Zugangscode und einen Verbindungszeitpunkt. Statistik, Rangliste und Meldungen bleiben separat freiwillig.",new[]{"When connected, the server receives your access code and connection time. Statistics, ranking and reports are separately optional.","Le serveur reçoit le code d’accès et l’heure de connexion. Statistiques, classement et signalements restent facultatifs.","El servidor recibe el código de acceso y la hora de conexión. Estadísticas, clasificación y denuncias son opcionales."}},
+            {"Meldungen können Charakternamen, Gründe und freiwillige Notizen enthalten. Geprüfte Sperren werden geteilt. Kundendaten und Goldbeträge bleiben lokal.",new[]{"Reports may contain character names, reasons and optional notes. Approved blocks are shared. Customer records and gold amounts stay local.","Les signalements peuvent contenir noms, motifs et notes. Les blocages approuvés sont partagés. Données clients et or restent locaux.","Las denuncias pueden incluir nombres, motivos y notas. Se comparten los bloqueos aprobados. Los clientes y el oro permanecen en local."}},
+            {"Trennen stoppt weitere Community-Anfragen. Bereits übermittelte Daten werden dadurch nicht serverseitig gelöscht.",new[]{"Disconnecting stops future community requests. Previously submitted data is not deleted from the server.","La déconnexion arrête les requêtes. Les données déjà transmises ne sont pas effacées du serveur.","La desconexión detiene las solicitudes. Los datos ya enviados no se eliminan del servidor."}},
+            {"Server: ",new[]{"Server: ","Serveur : ","Servidor: "}},
+            {"Möchtest du die Community jetzt verbinden?",new[]{"Connect to the community now?","Connecter la communauté maintenant ?","¿Conectar a la comunidad ahora?"}},
+            {"Community getrennt. Zugangscode bleibt lokal gespeichert.",new[]{"Community disconnected. Access code remains stored locally.","Communauté déconnectée. Le code reste stocké localement.","Comunidad desconectada. El código sigue guardado localmente."}},
+            {"Trennen nicht gespeichert. Programm schließen und Einstellungen prüfen.",new[]{"Disconnection not saved. Close the app and check settings.","Déconnexion non enregistrée. Fermez l’application et vérifiez les paramètres.","Desconexión no guardada. Cierra la aplicación y revisa los ajustes."}},
             {"Addon bei geschlossenem WoW automatisch aktualisieren",new[]{"Update addon automatically when WoW is closed","Mettre à jour l’addon si WoW est fermé","Actualizar el addon con WoW cerrado"}},
             {"Addon-Dateien werden nur bei geschlossenem WoW aktualisiert.",new[]{"Addon files update only while WoW is closed.","Les fichiers de l’addon sont mis à jour si WoW est fermé.","Los archivos se actualizan con WoW cerrado."}},
             {"Addon installieren / aktualisieren",new[]{"Install / update addon","Installer / mettre à jour l’addon","Instalar / actualizar addon"}},
@@ -91,7 +102,7 @@ namespace OnePullPortalSync {
             {"Zwischenablage nicht verfügbar.",new[]{"Clipboard unavailable.","Presse-papiers indisponible.","Portapapeles no disponible."}},
             {"Öffentliche Einladung erstellt.",new[]{"Public invitation created.","Invitation publique créée.","Invitación pública creada."}},
             {"Nicht kopierte Einladung widerrufen.",new[]{"Uncopied invitation revoked.","Invitation non copiée révoquée.","Invitación no copiada revocada."}},
-            {"Version 1.0.3 RC4 Security",new[]{"Version 1.0.3 RC4 Security","Version 1.0.3 RC4 Security","Versión 1.0.2 RC3"}},
+            {"Version 1.0.4 RC5 Security",new[]{"Version 1.0.4 RC5 Security","Version 1.0.4 RC5 Security","Versión 1.0.4 RC5 Security"}},
             {"Portale gesamt",new[]{"Total portals","Portails totaux","Portales totales"}},
             {"Geprüfte Sperren",new[]{"Reviewed blocks","Blocages validés","Bloqueos revisados"}},
             {"Teilnehmer",new[]{"Contributors","Contributeurs","Participantes"}},
