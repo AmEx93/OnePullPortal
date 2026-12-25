@@ -1,0 +1,15 @@
+## Interface: 16001, 16002
+## Title: One Pull Portal
+## Notes: Portal, Wasser und Brot | Portal, water and food service for WoW Forever
+## Author: One Pull
+## Version: 1.0.3-rc4-security
+## SavedVariables: OnePullPortalDB, OnePullPortalSyncDB
+Data.lua
+CommunitySnapshot.lua
+ClientStatus.lua
+Community.lua
+Analytics.lua
+Scanner.lua
+Core.lua
+Service.lua
+UI.lua
