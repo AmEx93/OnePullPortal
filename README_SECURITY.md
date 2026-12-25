@@ -1,5 +1,5 @@
-# RC4 – interner Sicherheitskandidat, nicht zur Verteilung
-Version 1.0.3-rc4-security / MSIX 1.0.3.0. Kein signiertes oder öffentlich freigegebenes Paket.
+# RC5 – interner Sicherheitskandidat, nicht zur Verteilung
+Version 1.0.4-rc5-security / MSIX 1.0.4.0. Kein signiertes oder öffentlich freigegebenes Paket.
 
 ## Reproduzierbarer Ablauf auf einer sauberen Windows-Testumgebung
 1. Prüfe den vollständigen Quellcode und die Herkunft der Werkzeuge. Windows SDK / MakeAppx, SignTool und .NET Framework 4.x-Compiler müssen aus vertrauenswürdiger Microsoft-Installation stammen. Python ist nur für die statische Prüfung und optional die Erstellung der lokalen Bildassets erforderlich. Die vorhandenen Assets können direkt verwendet werden.
