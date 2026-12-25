@@ -2,7 +2,7 @@
 
 Open-source World of Warcraft Forever addon and optional Windows community-sync client for mage portal and conjured-item services. It organizes requests, group invitations, payment tracking and the optional shared, moderated blacklist. Protected in-game actions are subject to the game's API and player input requirements.
 
-**Status: 1.0.3 RC4 – source preview, security review in progress. No production installer or update is currently offered.** Do not install unsigned development binaries. Do not disable Defender or SmartScreen, create antivirus exclusions, or accept untrusted certificates.
+**Status: 1.0.4 RC5 – source preview, security review in progress. No production installer or update is currently offered.** Do not install unsigned development binaries. Do not disable Defender or SmartScreen, create antivirus exclusions, or accept untrusted certificates.
 
 ## Components
 - `addon/`: Lua addon source.
@@ -18,7 +18,9 @@ Python 3 and Pillow are needed for generating the small MSIX logos. Run `python 
 Official website: https://onepullportal.duckdns.org
 
 ## Security
-The RC4 development candidate replaces the previous custom EXE installer/update mechanism. Signed releases require independent signing, Defender checks, and successful Windows installation/update tests. Please report suspected vulnerabilities privately through GitHub if private vulnerability reporting is enabled; never post credentials or player data in an issue.
+The RC5 development candidate replaces the previous custom EXE installer/update mechanism. Signed releases require independent signing, Defender checks, and successful Windows installation/update tests. Please report suspected vulnerabilities privately through GitHub if private vulnerability reporting is enabled; never post credentials or player data in an issue.
+
+See [Code signing policy (proposed)](SECURITY.md) and [uninstallation](UNINSTALL.md). The SignPath application is pending; the project does not claim a signing certificate.
 
 ## License
 Copyright 2026 One Pull Portal contributors.
