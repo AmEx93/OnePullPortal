@@ -126,7 +126,12 @@ namespace OnePullPortalSync {
         public string Wow=@"C:\World of Warcraft\_forever_";
         public string Url=PublicRegistration.Root;
         public string Token="";
-        public bool ShareStats,AutoSync,AutoUpdate,RegistrationPending;public bool Tray=true;public string Language="de";
+        public bool ShareStats,AutoSync,AutoUpdate,RegistrationPending;
+        public string ConsentUrl="";
+        public bool HasConsent { get {return !String.IsNullOrWhiteSpace(Token)&&ConsentUrl!=""&&String.Equals(ConsentUrl,Url.Trim().TrimEnd('/'),StringComparison.Ordinal);}}
+        public void GrantConsent(){ConsentUrl=Url.Trim().TrimEnd('/');}
+        public void RevokeConsent(){ConsentUrl="";AutoSync=false;ShareStats=false;}
+        public bool Tray=true;public string Language="de";
         public static Config Load() {
             var c=new Config();
             try {
@@ -135,14 +140,14 @@ namespace OnePullPortalSync {
                 if(Json.Str(d,"url")!="")c.Url=Json.Str(d,"url");
                 string enc=Json.Str(d,"token");
                 if(enc!="")c.Token=Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(enc),null,DataProtectionScope.CurrentUser));
-                c.RegistrationPending=Json.Flag(d,"registrationPending");c.ShareStats=Json.Flag(d,"shareStats");c.AutoSync=Json.Flag(d,"autoSync");c.AutoUpdate=Json.Flag(d,"autoUpdate");c.Tray=!d.ContainsKey("tray")||Json.Flag(d,"tray");c.Language=Lang.Valid(Json.Str(d,"language"));
+                c.RegistrationPending=Json.Flag(d,"registrationPending");c.ShareStats=Json.Flag(d,"shareStats");c.AutoSync=Json.Flag(d,"autoSync");c.AutoUpdate=Json.Flag(d,"autoUpdate");c.Tray=!d.ContainsKey("tray")||Json.Flag(d,"tray");c.Language=Lang.Valid(Json.Str(d,"language"));c.ConsentUrl=Json.Str(d,"consentUrl");if(!c.HasConsent)c.RevokeConsent();
             } catch {}
             return c;
         }
         public void Save() {
             Directory.CreateDirectory(Folder);
             string enc=Token==""?"":Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(Token),null,DataProtectionScope.CurrentUser));
-            Atomic.Write(FileName,Json.Serializer().Serialize(new Dictionary<string,object>{{"wow",Wow},{"url",Url},{"token",enc},{"registrationPending",RegistrationPending},{"shareStats",ShareStats},{"autoSync",AutoSync},{"autoUpdate",AutoUpdate},{"tray",Tray},{"language",Language}}));
+            Atomic.Write(FileName,Json.Serializer().Serialize(new Dictionary<string,object>{{"wow",Wow},{"url",Url},{"token",enc},{"registrationPending",RegistrationPending},{"consentUrl",ConsentUrl},{"shareStats",ShareStats},{"autoSync",AutoSync},{"autoUpdate",AutoUpdate},{"tray",Tray},{"language",Language}}));
         }
     }
     static class PublicRegistration {
@@ -150,7 +155,7 @@ namespace OnePullPortalSync {
         public static Config Create(string wow) {
             var bytes=new byte[32];using(var rng=RandomNumberGenerator.Create())rng.GetBytes(bytes);
             string token="opp_"+Convert.ToBase64String(bytes).TrimEnd('=').Replace('+','-').Replace('/','_');
-            return new Config{Wow=wow,Url=Root,Token=token,RegistrationPending=true,AutoSync=true,AutoUpdate=true,ShareStats=false};
+            return new Config{Wow=wow,Url=Root,Token=token,RegistrationPending=true,AutoSync=false,AutoUpdate=false,ShareStats=false};
         }
         public static bool IsPublic(Config c){return String.Equals(c.Url.TrimEnd('/'),Root,StringComparison.OrdinalIgnoreCase);}
         public static void Register(Config c) {
@@ -176,7 +181,7 @@ namespace OnePullPortalSync {
             return u;
         }
         public static Dictionary<string,object> Call(Config cfg,string path,object body=null) {
-            if(String.IsNullOrWhiteSpace(cfg.Token))throw new InvalidOperationException("Zugangscode fehlt.");
+            if(!cfg.HasConsent)throw new InvalidOperationException(Lang.T("Community erst ausdrücklich verbinden."));
             ServicePointManager.SecurityProtocol=(SecurityProtocolType)3072;
             var req=(HttpWebRequest)WebRequest.Create(Endpoint(cfg.Url,path));
             req.AllowAutoRedirect=false;req.Timeout=15000;req.ReadWriteTimeout=15000;req.Headers[HttpRequestHeader.Authorization]="Bearer "+cfg.Token.Trim();
@@ -281,7 +286,7 @@ namespace OnePullPortalSync {
         readonly TextBox reportNote=new TextBox(),appealName=new TextBox(),appealNote=new TextBox();
         readonly DataGridView rankingGrid=new DataGridView(),daysGrid=new DataGridView(),citiesGrid=new DataGridView(),myAppeals=new DataGridView(),appealsGrid=new DataGridView(),auditGrid=new DataGridView();
         readonly Label rankingState=new Label(),statToday=new Label(),statWeek=new Label(),statActive=new Label(),statAll=new Label();
-        readonly Button rankingButton=new Button(),setupButton=new Button(),webCodeButton=new Button(),caseDetailsButton=new Button(),appealButton=new Button(),acceptAppeal=new Button(),rejectAppeal=new Button(),updateButton=new Button();
+        readonly Button rankingButton=new Button(),setupButton=new Button(),webCodeButton=new Button(),disconnectButton=new Button(),caseDetailsButton=new Button(),appealButton=new Button(),acceptAppeal=new Button(),rejectAppeal=new Button(),updateButton=new Button();
         NotifyIcon trayIcon;DateTime nextUpdate=DateTime.UtcNow.AddSeconds(25),nextRegistration=DateTime.MinValue;bool updating;
         readonly ComboBox candidate=new ComboBox(),category=new ComboBox();
         readonly Label status=new Label(),localStatus=new Label(),statPortals=new Label(),statEntries=new Label(),statUsers=new Label(),statWater=new Label();
@@ -323,17 +328,17 @@ namespace OnePullPortalSync {
             share.Checked=cfg.ShareStats;auto.Checked=cfg.AutoSync;
             Navigate("Community");SetAdminVisible(false);SetConnection(false);
             syncButton.Click+=async (o,e)=>await SyncNow();
-            share.CheckedChanged+=async(o,e)=>{if(!preview){SaveUiConfig();if(!share.Checked&&!busy&&!String.IsNullOrWhiteSpace(cfg.Token))await SyncNow(false);}};auto.CheckedChanged+=(o,e)=>{if(!preview)SaveUiConfig();};
+            share.CheckedChanged+=async(o,e)=>{if(!preview){SaveUiConfig();if(!share.Checked&&!busy&&cfg.HasConsent)await SyncNow(false);}};auto.CheckedChanged+=(o,e)=>{if(!preview)SaveUiConfig();};
             if(!preview) {
                 timer.Interval=ClientStatus.Interval;timer.Tick+=async(o,e)=>{
-                    if(auto.Checked&&!busy&&!closing)await SyncNow(false);
+                    if(cfg.HasConsent&&cfg.AutoSync&&!busy&&!closing)await SyncNow(false);
                     if(cfg.AutoUpdate&&!busy&&!closing&&!updating&&DateTime.UtcNow>=nextUpdate){nextUpdate=DateTime.UtcNow.AddMinutes(5);await CheckAddon(true);}
                 };timer.Start();
                 trayIcon=new NotifyIcon{Icon=SystemIcons.Application,Text="One Pull Portal Sync",Visible=false};
                 var menu=new ContextMenuStrip();menu.Items.Add(Lang.T("Öffnen"),null,(o,e)=>RestoreWindow());menu.Items.Add(Lang.T("Synchronisieren"),null,async(o,e)=>await SyncNow(false));menu.Items.Add(Lang.T("Beenden"),null,(o,e)=>Close());trayIcon.ContextMenuStrip=menu;trayIcon.DoubleClick+=(o,e)=>RestoreWindow();
                 Resize+=(o,e)=>{if(cfg.Tray&&WindowState==FormWindowState.Minimized){Hide();trayIcon.Visible=true;}};
 
-                Shown+=async(o,e)=>{if(String.IsNullOrWhiteSpace(cfg.Token))Navigate("Einstellungen");await SyncNow(false);};
+                Shown+=async(o,e)=>{if(!cfg.HasConsent)Navigate("Einstellungen");await SyncNow(false);};
             }
             FormClosed+=(o,e)=>{closing=true;timer.Dispose();if(trayIcon!=null){trayIcon.Visible=false;trayIcon.Dispose();}if(!preview)try{ClientStatus.Write(cfg,"closed");}catch{}};
         }
@@ -390,7 +395,7 @@ namespace OnePullPortalSync {
             hint.SetToolTip(share,Lang.T("Nur anonyme Summen übertragen. Standardmäßig aus."));hint.SetToolTip(auto,Lang.T("Alle 10 Sekunden synchronisieren."));
             bottom.Controls.Add(share,0,0);bottom.Controls.Add(auto,0,1);
             SetupLabel(connection,"Offline",10,Muted,true);connection.TextAlign=ContentAlignment.MiddleCenter;connection.BackColor=Raised;connection.Margin=new Padding(0,5,0,5);bottom.Controls.Add(connection,0,2);
-            SetupLabel(navVersion,"Version 1.0.3 RC4 Security",9,Muted);navVersion.TextAlign=ContentAlignment.MiddleCenter;bottom.Controls.Add(navVersion,0,3);layout.Controls.Add(bottom,0,2);
+            SetupLabel(navVersion,"Version 1.0.4 RC5 Security",9,Muted);navVersion.TextAlign=ContentAlignment.MiddleCenter;bottom.Controls.Add(navVersion,0,3);layout.Controls.Add(bottom,0,2);
             return side;
         }
         void Navigate(string key){
@@ -442,18 +447,20 @@ namespace OnePullPortalSync {
             var box=Surface();var body=MakeLayout(1,2,PanelColor);body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));body.RowStyles.Add(new RowStyle(SizeType.Absolute,38));body.RowStyles.Add(new RowStyle(SizeType.Percent,100));box.Controls.Add(body);body.Controls.Add(LabelText("Meine Meldungen",14,TextColor,true),0,0);Table(mine,"Charakter","Grund","Status");body.Controls.Add(new GridSurface(mine,"Noch keine eigenen Meldungen","Deine Meldungen und deren Prüfstatus erscheinen hier."),0,1);g.Controls.Add(box,0,2);return p;
         }
         Panel BuildSettings(){
-            var p=Page();var g=Section(p,1);g.RowStyles.Add(new RowStyle(SizeType.Percent,100));var box=Surface();g.Controls.Add(box,0,0);var l=MakeLayout(2,11,PanelColor);
+            var p=Page();var g=Section(p,1);g.RowStyles.Add(new RowStyle(SizeType.Percent,100));var box=Surface();g.Controls.Add(box,0,0);var l=MakeLayout(2,12,PanelColor);
             l.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));l.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,144));
-            foreach(int h in new[]{37,24,40,16,24,40,16,24,40,55,42})l.RowStyles.Add(new RowStyle(SizeType.Absolute,h));box.Controls.Add(l);
+            foreach(int h in new[]{37,24,40,16,24,40,16,24,40,48,42,42})l.RowStyles.Add(new RowStyle(SizeType.Absolute,h));box.Controls.Add(l);
             var title=LabelText("Verbindung",15,TextColor,true);l.Controls.Add(title,0,0);l.SetColumnSpan(title,2);
             var lab=LabelText("Serveradresse (öffentlich nur HTTPS)",10,Muted);l.Controls.Add(lab,0,1);l.SetColumnSpan(lab,2);var f=FieldWrap(url);l.Controls.Add(f,0,2);l.SetColumnSpan(f,2);
             lab=LabelText("Persönlicher Zugangscode",10,Muted);l.Controls.Add(lab,0,4);l.SetColumnSpan(lab,2);f=FieldWrap(token,true);l.Controls.Add(f,0,5);l.SetColumnSpan(f,2);
             lab=LabelText("WoW Forever Ordner",10,Muted);l.Controls.Add(lab,0,7);l.SetColumnSpan(lab,2);f=FieldWrap(wow);f.Margin=new Padding(0,0,10,0);l.Controls.Add(f,0,8);
             var pick=new Button();StyleButton(pick,"Ordner wählen");pick.Dock=DockStyle.Fill;pick.Click+=(o,e)=>{using(var dialog=new FolderBrowserDialog{SelectedPath=wow.Text})if(dialog.ShowDialog()==DialogResult.OK)wow.Text=dialog.SelectedPath;};l.Controls.Add(pick,1,8);
-            var save=new Button();StyleButton(save,"Speichern & verbinden",true);save.Width=205;save.Anchor=AnchorStyles.Right|AnchorStyles.Bottom;save.Click+=async(o,e)=>await SyncNow();l.Controls.Add(save,0,9);l.SetColumnSpan(save,2);
+            var save=new Button();StyleButton(save,"Speichern & verbinden",true);save.Width=205;save.Anchor=AnchorStyles.Right|AnchorStyles.Bottom;save.Click+=async(o,e)=>await ConnectCommunity();l.Controls.Add(save,0,9);l.SetColumnSpan(save,2);
             StyleButton(setupButton,"Community verbinden",true);setupButton.Dock=DockStyle.Fill;setupButton.Margin=new Padding(0,0,8,0);setupButton.Click+=async(o,e)=>await ConnectCommunity();l.Controls.Add(setupButton,0,10);
             StyleButton(webCodeButton,"Web-Code kopieren");webCodeButton.Dock=DockStyle.Fill;webCodeButton.Click+=(o,e)=>CopyWebCode();l.Controls.Add(webCodeButton,1,10);
-            // The toggles in the sidebar persist consent; no statistics are enabled by this page.
+            StyleButton(disconnectButton,"Community trennen");disconnectButton.Dock=DockStyle.Fill;disconnectButton.Click+=(o,e)=>DisconnectCommunity();l.Controls.Add(disconnectButton,0,11);
+            var privacy=new Button();StyleButton(privacy,"Datenschutz");privacy.Dock=DockStyle.Fill;privacy.Click+=(o,e)=>MessageBox.Show(PrivacyNotice(cfg.Url),Lang.T("Datenschutz"),MessageBoxButtons.OK,MessageBoxIcon.Information);l.Controls.Add(privacy,1,11);
+            // Connection consent is separate from sharing statistics and addon updates.
             return p;
         }
         Panel BuildRanking(){
@@ -482,23 +489,45 @@ namespace OnePullPortalSync {
             rankingButton.Text=Lang.T(enabled?"Teilnahme beenden":"Teilnehmen");
             if(UpdateGrid(rankingGrid,Json.Get(v,"entries")))foreach(var obj in Json.Arr(Json.Get(v,"entries"))){var row=Json.Obj(obj);AddRow(rankingGrid,row,Json.Num(row,"rank").ToString(),Json.Str(row,"alias"),Json.Num(row,"week").ToString("N0"),Json.Num(row,"total").ToString("N0"));}
         }
+        static string PrivacyNotice(string destination){
+            return Lang.T("Die Community-Verbindung ist freiwillig. Ohne Zustimmung sendet der Client keine Community-Daten.")+"\n\n"+
+                Lang.T("Bei Verbindung erhält der Server deinen Zugangscode und einen Verbindungszeitpunkt. Statistik, Rangliste und Meldungen bleiben separat freiwillig.")+"\n\n"+
+                Lang.T("Meldungen können Charakternamen, Gründe und freiwillige Notizen enthalten. Geprüfte Sperren werden geteilt. Kundendaten und Goldbeträge bleiben lokal.")+"\n\n"+
+                Lang.T("Trennen stoppt weitere Community-Anfragen. Bereits übermittelte Daten werden dadurch nicht serverseitig gelöscht.")+"\n\n"+
+                Lang.T("Server: ")+destination+"\nhttps://onepullportal.duckdns.org/#datenschutz";
+        }
         async Task ConnectCommunity(){
             if(busy||closing)return;
-            // Do not replace an existing member or private administrator identity.
-            if(!String.IsNullOrWhiteSpace(cfg.Token)||!String.IsNullOrWhiteSpace(token.Text)){await SyncNow();return;}
-            if(MessageBox.Show(Lang.T("Der Client verbindet sich mit der Community. Statistik bleibt freiwillig.")+"\n"+PublicRegistration.Root,
-                Lang.T("Community verbinden"),MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;
+            if(!SaveUiConfig())return;
+            if(cfg.HasConsent){await SyncNow(false);return;}
             try{
-                var c=PublicRegistration.Create(Updater.ValidateGameFolder(wow.Text));
-                c.Language=cfg.Language;c.Tray=cfg.Tray;
-                c.Save(); // Persist the key before any request; retry never creates another identity.
-                cfg=c;url.Text=c.Url;token.Text=c.Token;share.Checked=false;auto.Checked=true;updateToggle.Checked=true;
+                bool fresh=String.IsNullOrWhiteSpace(cfg.Token);
+                string destination=fresh?PublicRegistration.Root:cfg.Url;
+                Api.Endpoint(destination,"/v1/dashboard");
+                if(MessageBox.Show(PrivacyNotice(destination)+"\n\n"+Lang.T("Möchtest du die Community jetzt verbinden?"),
+                    Lang.T("Community verbinden"),MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+                if(fresh){
+                    var c=PublicRegistration.Create(Updater.ValidateGameFolder(wow.Text));
+                    c.Language=cfg.Language;c.Tray=cfg.Tray;c.AutoUpdate=cfg.AutoUpdate;
+                    cfg=c;url.Text=c.Url;token.Text=c.Token;
+                }
+                auto.Checked=false;share.Checked=false;cfg.AutoSync=false;cfg.ShareStats=false;
+                cfg.GrantConsent();
+                // Only enable optional telemetry and periodic synchronization through their own switches.
+                cfg.Save();
                 nextRegistration=DateTime.MinValue;
                 await SyncNow(false);
-            }catch(Exception ex){if(!closing)status.Text=ex.Message;}
+            }catch(Exception ex){cfg.RevokeConsent();if(!closing)status.Text=ex.Message;}
+        }
+        void DisconnectCommunity(){
+            if(busy||closing||preview)return;
+            cfg.RevokeConsent();auto.Checked=false;share.Checked=false;
+            try{cfg.Save();SetConnection(false);SetAdminVisible(false);last=new Dictionary<string,object>();ClientStatus.Write(cfg,"offline");
+                status.Text=Lang.T("Community getrennt. Zugangscode bleibt lokal gespeichert.");}
+            catch(Exception ex){status.Text=Lang.T("Trennen nicht gespeichert. Programm schließen und Einstellungen prüfen.")+" "+ex.Message;}
         }
         void CopyWebCode(){
-            if(busy||closing||Json.Flag(last,"admin")||cfg.RegistrationPending||!PublicRegistration.IsPublic(cfg)||String.IsNullOrWhiteSpace(cfg.Token))return;
+            if(busy||closing||!cfg.HasConsent||Json.Flag(last,"admin")||cfg.RegistrationPending||!PublicRegistration.IsPublic(cfg)||String.IsNullOrWhiteSpace(cfg.Token))return;
             if(MessageBox.Show(Lang.T("Nur für deine eigene Web-Anmeldung. Diesen Code nicht weitergeben."),Lang.T("Web-Code kopieren"),MessageBoxButtons.OKCancel)!=DialogResult.OK)return;
             try{Clipboard.SetText(cfg.Token);status.Text=Lang.T("Kopiert");}catch{status.Text=Lang.T("Zwischenablage nicht verfügbar.");}
         }
@@ -603,12 +632,16 @@ namespace OnePullPortalSync {
             SetAdminVisible(true);SetConnection(true);statToday.Text=statWeek.Text=statActive.Text=statAll.Text="0";statPortals.Text="0";statEntries.Text="0";statUsers.Text="0";statWater.Text="0 / 0";localStatus.Text="Lokal: 0 Portale · noch kein Export";status.Text="Verbunden · Vorschau (keine echten Daten)";
             Navigate(page);PerformLayout();
         }
-        void SaveUiConfig() {
-            try {if(cfg.Url!=url.Text.Trim()||cfg.Token!=token.Text.Trim())cfg.RegistrationPending=false;cfg.Wow=wow.Text;cfg.Url=url.Text.Trim();cfg.Token=token.Text.Trim();cfg.ShareStats=share.Checked;cfg.AutoSync=auto.Checked;cfg.Save();}
-            catch(Exception ex){status.Text="Einstellungen nicht gespeichert: "+ex.Message;}
+        bool SaveUiConfig() {
+            try {
+                if(cfg.Url!=url.Text.Trim()||cfg.Token!=token.Text.Trim()){cfg.RegistrationPending=false;cfg.RevokeConsent();}
+                cfg.Wow=wow.Text;cfg.Url=url.Text.Trim();cfg.Token=token.Text.Trim();
+                cfg.ShareStats=cfg.HasConsent&&share.Checked;cfg.AutoSync=cfg.HasConsent&&auto.Checked;
+                cfg.Save();return true;
+            }catch(Exception ex){cfg.RevokeConsent();status.Text="Einstellungen nicht gespeichert: "+ex.Message;return false;}
         }
-        Config ReadConfig(bool save=true) {if(save)SaveUiConfig();return new Config{Wow=cfg.Wow,Url=cfg.Url,Token=cfg.Token,RegistrationPending=cfg.RegistrationPending,ShareStats=cfg.ShareStats,AutoSync=cfg.AutoSync,AutoUpdate=cfg.AutoUpdate,Tray=cfg.Tray,Language=cfg.Language};}
-        void Busy(bool value) {busy=value;syncButton.Enabled=sendButton.Enabled=approveButton.Enabled=rejectButton.Enabled=revokeButton.Enabled=appealButton.Enabled=acceptAppeal.Enabled=rejectAppeal.Enabled=updateButton.Enabled=rankingButton.Enabled=setupButton.Enabled=webCodeButton.Enabled=caseDetailsButton.Enabled=!value;url.ReadOnly=token.ReadOnly=wow.ReadOnly=value;}
+        Config ReadConfig(bool save=true) {if(save)SaveUiConfig();return new Config{Wow=cfg.Wow,Url=cfg.Url,Token=cfg.Token,ConsentUrl=cfg.ConsentUrl,RegistrationPending=cfg.RegistrationPending,ShareStats=cfg.ShareStats,AutoSync=cfg.AutoSync,AutoUpdate=cfg.AutoUpdate,Tray=cfg.Tray,Language=cfg.Language};}
+        void Busy(bool value) {busy=value;syncButton.Enabled=sendButton.Enabled=approveButton.Enabled=rejectButton.Enabled=revokeButton.Enabled=appealButton.Enabled=acceptAppeal.Enabled=rejectAppeal.Enabled=updateButton.Enabled=rankingButton.Enabled=setupButton.Enabled=webCodeButton.Enabled=disconnectButton.Enabled=caseDetailsButton.Enabled=!value;url.ReadOnly=token.ReadOnly=wow.ReadOnly=value;}
         void DisplayLocal(LocalData d) {
             localStatus.Text=Lang.T("Lokal: ") +d.Portals+" "+Lang.T("Portale")+" · "+d.ExportCount+" "+Lang.T("Statistikdateien")+(d.ExportCount==0?" · "+Lang.T("Im Spiel /reload ausführen"):"")+(d.Skipped>0?" · "+d.Skipped+" "+Lang.T("Dateien noch nicht lesbar"):"");
             if(!candidate.Items.Cast<string>().SequenceEqual(d.Candidates)){
@@ -622,7 +655,7 @@ namespace OnePullPortalSync {
                 var local=await Task.Run(()=>LocalData.Read(c.Wow));
                 if(closing)return;
                 DisplayLocal(local);
-                if(String.IsNullOrWhiteSpace(c.Token)){
+                if(!c.HasConsent){
                     SetConnection(false);ClientStatus.Write(c,"offline");status.Text=Lang.T("Community nicht verbunden · lokale Statistik aktualisiert");return;
                 }
                 if(c.RegistrationPending){
@@ -720,8 +753,13 @@ namespace OnePullPortalSync {
                 }finally{if(Directory.Exists(tmp))Directory.Delete(tmp,true);}
                 if(!Updater.TestDeployment())return 7;
                 var fresh=PublicRegistration.Create(@"C:\WoW");var another=PublicRegistration.Create(fresh.Wow);
-                if(!fresh.RegistrationPending||!fresh.AutoSync||!fresh.AutoUpdate||fresh.ShareStats||!PublicRegistration.IsPublic(fresh)||fresh.Token==another.Token||!Regex.IsMatch(fresh.Token,@"^opp_[A-Za-z0-9_-]{43}$"))return 9;
-                fresh.Url="http://127.0.0.1:8791";try{PublicRegistration.Register(fresh);return 10;}catch(InvalidOperationException){}
+                if(!fresh.RegistrationPending||fresh.HasConsent||fresh.AutoSync||fresh.AutoUpdate||fresh.ShareStats||!PublicRegistration.IsPublic(fresh)||fresh.Token==another.Token||!Regex.IsMatch(fresh.Token,@"^opp_[A-Za-z0-9_-]{43}$"))return 9;
+                try{Api.Call(fresh,"/v1/dashboard");return 13;}catch(InvalidOperationException){}
+                fresh.GrantConsent();if(!fresh.HasConsent)return 14;
+                fresh.Url="http://127.0.0.1:8791";if(fresh.HasConsent)return 15;
+                try{PublicRegistration.Register(fresh);return 10;}catch(InvalidOperationException){}
+                fresh.GrantConsent();fresh.ShareStats=true;fresh.AutoSync=true;fresh.RevokeConsent();
+                if(fresh.HasConsent||fresh.ShareStats||fresh.AutoSync)return 16;
                 foreach(string lang in Lang.Codes)using(var f=new MainForm(true,lang)){foreach(string page in new[]{"Community","Rangliste","Blacklist","Meldungen","Einstellungen","Prüfung","Einspruch","Verlauf","Programm"})f.PreviewPage(page);}return 0;
             }catch{return 4;}
         }
