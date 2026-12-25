@@ -11,7 +11,7 @@ for name,want in expected.items():assert hashlib.sha256((root/"addon"/name).read
 manifest=ET.parse(root/"packaging/AppxManifest.xml").getroot()
 f="{http://schemas.microsoft.com/appx/manifest/foundation/windows10}"
 i=manifest.find(f+"Identity").attrib
-assert i["Version"]=="1.0.3.0" and i["ProcessorArchitecture"]=="x64"
+assert i["Version"]=="1.0.4.0" and i["ProcessorArchitecture"]=="x64"
 template=ET.parse(root/"packaging/OnePullPortalSync.appinstaller.template").getroot()
 a="{http://schemas.microsoft.com/appx/appinstaller/2018}"
 m=template.find(a+"MainPackage").attrib
@@ -20,3 +20,10 @@ assert template.find(a+"UpdateSettings/"+a+"AutomaticBackgroundTask") is not Non
 assert template.find(a+"UpdateSettings/"+a+"ForceUpdateFromAnyVersion") is None
 assert template.attrib["Uri"].startswith("https://") and m["Uri"].startswith("https://")
 print("PASS: fixed nine text files with build hashes; no custom executable updater/launcher/Reflection/Run entry; package and appinstaller identity match; only forward OS-based updates.")
+
+assert 'if(!cfg.HasConsent)throw' in cs
+assert 'if(!c.HasConsent)' in cs
+assert 'ConsentUrl=Json.Str(d,"consentUrl")' in cs
+assert 'cfg.RevokeConsent()' in cs
+assert 'RegistrationPending=true,AutoSync=false,AutoUpdate=false,ShareStats=false' in cs
+print("PASS: consent guards, default opt-out and revocation present (static checks only).")
