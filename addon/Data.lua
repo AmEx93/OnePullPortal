@@ -1,5 +1,5 @@
 local _, P = ...
-P.version = "1.0.3-rc4-security"
+P.version = "1.0.4-rc5-security"
 P.languages = {{"de","Deutsch"},{"en","English"},{"fr","Français"},{"es","Español"},{"it","Italiano"},{"pl","Polski"},{"ru","Русский"},{"pt","Português"}}
 P.cities = {
   {id="og",name="Orgrimmar",spell=11417,faction="Horde",aliases="og,org,orgrimmar,orgrimar,ogrimmar,оргриммар,орг"},
