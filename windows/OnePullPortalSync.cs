@@ -303,7 +303,9 @@ namespace OnePullPortalSync {
         readonly ToolTip hint=new ToolTip();
         Dictionary<string,object> last=new Dictionary<string,object>();bool busy,closing;
         Config cfg;
+        readonly bool previewMode;
         public MainForm(bool preview=false,string previewLanguage="de") {
+            previewMode=preview;
             cfg=preview?new Config{Language=previewLanguage}:Config.Load();Lang.Code=cfg.Language;
             Text="One Pull Portal Sync";AutoScaleMode=AutoScaleMode.None;ClientSize=new Size(1110,700);MinimumSize=new Size(900,620);StartPosition=FormStartPosition.CenterScreen;
             BackColor=Bg;ForeColor=TextColor;Font=new Font("Segoe UI",10);
@@ -497,7 +499,7 @@ namespace OnePullPortalSync {
                 Lang.T("Server: ")+destination+"\nhttps://onepullportal.duckdns.org/#datenschutz";
         }
         async Task ConnectCommunity(){
-            if(busy||closing)return;
+            if(busy||closing||previewMode)return;
             if(!SaveUiConfig())return;
             if(cfg.HasConsent){await SyncNow(false);return;}
             try{
@@ -520,7 +522,7 @@ namespace OnePullPortalSync {
             }catch(Exception ex){cfg.RevokeConsent();if(!closing)status.Text=ex.Message;}
         }
         void DisconnectCommunity(){
-            if(busy||closing||preview)return;
+            if(busy||closing||previewMode)return;
             cfg.RevokeConsent();auto.Checked=false;share.Checked=false;
             try{cfg.Save();SetConnection(false);SetAdminVisible(false);last=new Dictionary<string,object>();ClientStatus.Write(cfg,"offline");
                 status.Text=Lang.T("Community getrennt. Zugangscode bleibt lokal gespeichert.");}
