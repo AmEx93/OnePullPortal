@@ -12,7 +12,7 @@ namespace OnePullPortalSync {
     // Windows App Installer and the signed MSIX package. This class only copies
     // the nine known text addon files from the installed package.
     static class Updater {
-        internal static readonly Version Installed=new Version(1,0,3);
+        internal static readonly Version Installed=new Version(1,0,4);
         static readonly UTF8Encoding Utf8=new UTF8Encoding(false);
         public static bool GameRunning() {
             foreach(var p in Process.GetProcesses())using(p){
@@ -125,15 +125,15 @@ namespace OnePullPortalSync {
                 InstallTo(target,f,false,()=>false,delegate{});
                 string toc=Path.Combine(target,"OnePullPortal.toc"),snapshot=Path.Combine(target,"CommunitySnapshot.lua"),status=Path.Combine(target,"ClientStatus.lua");
                 File.WriteAllText(snapshot,"keep snapshot");File.WriteAllText(status,"keep status");
-                File.WriteAllText(toc,"## Version: 1.0.2");
+                File.WriteAllText(toc,"## Version: 1.0.3");
                 InstallTo(target,f,true,()=>false,delegate{});
                 if(File.ReadAllText(snapshot)!="keep snapshot"||File.ReadAllText(status)!="keep status"||TocVersion(toc)!=Installed)return false;
                 File.WriteAllText(toc,"## Version: 9.0.0");
                 try{InstallTo(target,f,true,()=>false,delegate{});return false;}catch(IOException){}
-                File.WriteAllText(toc,"## Version: 1.0.2");
+                File.WriteAllText(toc,"## Version: 1.0.3");
                 File.WriteAllText(Path.Combine(target,"Data.lua"),"keep data");int n=0;
                 try{InstallTo(target,f,true,()=>false,delegate{if(++n==2)throw new IOException("simulated failure");});return false;}catch(IOException){}
-                if(File.ReadAllText(Path.Combine(target,"Data.lua"))!="keep data"||File.ReadAllText(toc)!="## Version: 1.0.2")return false;
+                if(File.ReadAllText(Path.Combine(target,"Data.lua"))!="keep data"||File.ReadAllText(toc)!="## Version: 1.0.3")return false;
                 var tampered=new Dictionary<string,byte[]>(f);tampered["Data.lua"]=Utf8.GetBytes("invalid");
                 try{InstallTo(target,tampered,false,()=>false,delegate{});return false;}catch(InvalidDataException){}
                 return true;
