@@ -1,4 +1,4 @@
-ONE PULL PORTAL v1.0.3-rc4-security
+ONE PULL PORTAL v1.0.4-rc5-security
 ==========================
 WoW Forever Interface 16001 / 16002. Lokale Beta.
 
@@ -12,7 +12,7 @@ UPDATE VON 0.1.0 / 0.2.x
    Bindestrich werden bereinigt; Kunden-/Sperrhistorie bleibt erhalten.
 4. WoW starten, /opp, dann Start.
 
-NEU IN 1.0.3 RC4 Security
+NEU IN 1.0.4 RC5 Security
 - Community-Sync verbindet sich auf Wunsch automatisch, ohne Einladung.
 - Keine Änderung am Spielablauf.
 
