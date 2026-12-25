@@ -1,0 +1,45 @@
+name: RC4 source verification
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-source:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - name: Fetch and verify exact public commit
+        shell: pwsh
+        run: |
+          git init .
+          git remote add origin https://github.com/AmEx93/OnePullPortal.git
+          git fetch --depth 1 origin $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { throw 'Fetch failed' }
+          git checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0 -or (git rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) { throw 'Source mismatch' }
+      - name: Check source integrity
+        shell: pwsh
+        run: |
+          python tests/check_candidate.py
+          if ($LASTEXITCODE -ne 0) { throw 'Source verification failed' }
+      - name: Generate MSIX logo assets and compile
+        shell: pwsh
+        run: |
+          python -m pip install --only-binary=:all: Pillow==13.0.0
+          if ($LASTEXITCODE -ne 0) { throw 'Build dependency installation failed' }
+          python packaging/create_assets.py
+          if ($LASTEXITCODE -ne 0) { throw 'Asset generation failed' }
+          cmd.exe /c packaging\build-candidate.cmd
+          if ($LASTEXITCODE -ne 0) { throw 'Compiler failed' }
+      - name: Build unsigned test package (never distribute)
+        shell: pwsh
+        run: |
+          $sdk = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
+          $tool = Get-ChildItem -LiteralPath $sdk -Directory | Sort-Object Name -Descending | ForEach-Object { Join-Path $_.FullName 'x64\makeappx.exe' } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+          if (!$tool) { throw 'Windows SDK MakeAppx not found' }
+          & $tool pack /d build\layout /p build\OnePullPortalSync-UNSIGNED.msix
+          if ($LASTEXITCODE -ne 0) { throw 'Package validation failed' }
+          Get-FileHash build\OnePullPortalSync-UNSIGNED.msix -Algorithm SHA256
+          Write-Host 'Unsigned build only. No installation, signing, upload or release performed.'
