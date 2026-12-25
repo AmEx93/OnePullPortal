@@ -1,7 +1,7 @@
-name: RC4 source verification
+name: RC5 source verification
 on:
   push:
-    branches: [main]
+    branches: [security/rc5]
   workflow_dispatch:
 permissions:
   contents: read
@@ -43,3 +43,39 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Package validation failed' }
           Get-FileHash build\OnePullPortalSync-UNSIGNED.msix -Algorithm SHA256
           Write-Host 'Unsigned build only. No installation, signing, upload or release performed.'
+
+      - name: Optional isolated self-test with verified active Defender
+        shell: pwsh
+        run: |
+          try { $mp = Get-MpComputerStatus -ErrorAction Stop } catch { Write-Host '::warning::Defender status unavailable; runtime self-test not performed.'; exit 0 }
+          if (!$mp.AntivirusEnabled -or !$mp.RealTimeProtectionEnabled -or !$mp.BehaviorMonitorEnabled) { Write-Host '::warning::Active Defender could not be verified; runtime self-test not performed.'; exit 0 }
+          $started = Get-Date
+          $path = (Resolve-Path build).Path
+          try { Start-MpScan -ScanType CustomScan -ScanPath $path -ErrorAction Stop } catch { Write-Host '::warning::Defender scan not started; runtime self-test not performed.'; exit 0 }
+          $scanId = $null
+          $complete = $false
+          for ($i=0; $i -lt 30; $i++) {
+            $events = @(Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-Windows Defender/Operational';StartTime=$started;Id=1000,1001,1116,1117,1118,1119,5001} -ErrorAction SilentlyContinue)
+            if ($events | Where-Object { $_.Id -in 1116,1117,1118,1119,5001 }) { throw 'New Defender detection or protection event; stopping tests.' }
+            foreach ($event in $events | Where-Object Id -eq 1000) {
+              $data = @{}
+              foreach ($entry in ([xml]$event.ToXml()).Event.EventData.Data) { $data[[string]$entry.Name]=[string]$entry.'#text' }
+              if (([string]$data['Scan Resources']).IndexOf($path,[StringComparison]::OrdinalIgnoreCase) -ge 0) { $scanId = $data['Scan ID'] }
+            }
+            if ($scanId) {
+              foreach ($event in $events | Where-Object Id -eq 1001) {
+                $data = @{}
+                foreach ($entry in ([xml]$event.ToXml()).Event.EventData.Data) { $data[[string]$entry.Name]=[string]$entry.'#text' }
+                if ($data['Scan ID'] -eq $scanId) { $complete = $true }
+              }
+            }
+            if ($complete) { break }
+            Start-Sleep -Seconds 2
+          }
+          if (!$complete) { Write-Host '::warning::Scan completion not verified; runtime self-test not performed.'; exit 0 }
+          $result = Start-Process -FilePath (Resolve-Path build\layout\OnePullPortalSync.exe).Path -ArgumentList '--selftest' -Wait -PassThru
+          if ($result.ExitCode -ne 0) { throw "Self-test exit code: $($result.ExitCode)" }
+          $after = Get-MpComputerStatus
+          if (!$after.AntivirusEnabled -or !$after.RealTimeProtectionEnabled -or !$after.BehaviorMonitorEnabled) { throw 'Defender protection status changed' }
+          if (Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-Windows Defender/Operational';StartTime=$started;Id=1116,1117,1118,1119,5001} -ErrorAction SilentlyContinue) { throw 'New Defender event; stop testing' }
+          Write-Host 'PASS: isolated self-test with active Defender and completed scan. No Windows install or update was performed.'
